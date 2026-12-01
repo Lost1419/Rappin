@@ -146,11 +146,6 @@ pub enum CogEvent {
         /// Original typed parent-delivered notification.
         event: crate::ChangeEvent,
     },
-    /// A member, role or ban notification.
-    AccessEvent {
-        /// Original typed parent-delivered notification.
-        event: crate::AccessEvent,
-    },
     /// An installed shared command with resolved arguments and original interaction.
     InteractionCommand {
         /// Canonical installed route, separate from the original slash command text.
@@ -164,6 +159,12 @@ pub enum CogEvent {
         /// Option declarations for the matched command.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         slash_options: Vec<crate::SlashOption>,
+    },
+    /// A member, role or ban notification.
+    /// Appended to preserve the discriminants of existing public variants.
+    AccessEvent {
+        /// Original typed parent-delivered notification.
+        event: crate::AccessEvent,
     },
 }
 impl CogEvent {

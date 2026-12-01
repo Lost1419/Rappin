@@ -18,6 +18,10 @@ Yapin is testing everything in 1.6.0 (flag `bot_api_v16`), so most servers refus
 - Decode `member_update`, `role_create`, `role_update`, `role_delete`, `ban_add` and `ban_remove` as `EventData::Access`. Handle them with `on_access_event` on handlers and cogs or `Listener::AccessEvent` in workers. `EventHandler::on_access_event` forwards to `on_unknown_event` by default. The events drop cached members and roles.
 - Add `Permission::host_giveaways` and update the bundled contract.
 
+### Fixes
+
+- Use less stack for nested command invocation. Debug builds needed close to the 2 MB default at the maximum depth.
+
 Worker protocol 13 is unchanged. Workers that use `Listener::AccessEvent` or `platform_permission` need a 0.2.2 parent.
 
 ## 0.2.1 — 2026-11-19

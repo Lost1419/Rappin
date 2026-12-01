@@ -656,7 +656,7 @@ impl BotHandle {
         arguments: &str,
         operation_id: Option<OperationId>,
     ) -> InvocationOutcome {
-        self.invoke_command_unlabelled(ctx, name, arguments, operation_id.clone())
+        Box::pin(self.invoke_command_unlabelled(ctx, name, arguments, operation_id.clone()))
             .await
             .with_operation_id(operation_id)
     }
@@ -695,8 +695,7 @@ impl BotHandle {
             args,
             ctx.bot.clone(),
         );
-        self.execute_checked_invocation(context, snapshot, operation_id)
-            .await
+        Box::pin(self.execute_checked_invocation(context, snapshot, operation_id)).await
     }
     /// Execute a single-use plan; reject stale bindings and recheck authorization.
     /// # Example
@@ -735,7 +734,7 @@ impl BotHandle {
                     && args == plan.context.args
                     && snapshot.same_binding(&plan.snapshot) =>
             {
-                self.execute_checked_invocation(plan.context, snapshot, plan.operation_id)
+                Box::pin(self.execute_checked_invocation(plan.context, snapshot, plan.operation_id))
                     .await
             }
             _ => InvocationOutcome::failed(
@@ -757,7 +756,10 @@ impl BotHandle {
         let mut origin = ORIGIN.with(Clone::clone);
         origin.operation_id = operation_id;
         ORIGIN
-            .scope(origin, self.execute_checked_invocation_inner(ctx, snapshot))
+            .scope(
+                origin,
+                Box::pin(self.execute_checked_invocation_inner(ctx, snapshot)),
+            )
             .await
     }
     async fn execute_checked_invocation_inner(
@@ -826,7 +828,7 @@ impl BotHandle {
                 self.inner.message_gate.is_some(),
             );
         }
-        self.dispatch_invocation(ctx, snapshot).await
+        Box::pin(self.dispatch_invocation(ctx, snapshot)).await
     }
     pub(super) async fn dispatch_invocation(
         &self,
