@@ -682,6 +682,28 @@ impl Client {
         {
             self.invalidate_member(server, user).await;
         }
+        // Read scope from raw data so a payload the typed models reject still drops
+        // cached roles and membership used for permission checks.
+        if matches!(
+            event.kind.as_str(),
+            "member_update"
+                | "role_create"
+                | "role_update"
+                | "role_delete"
+                | "ban_add"
+                | "ban_remove"
+        ) && let Some(server) = event.data["server_id"]
+            .as_str()
+            .and_then(|s| Uuid::parse_str(s).ok())
+        {
+            match event.data["user_id"]
+                .as_str()
+                .and_then(|s| Uuid::parse_str(s).ok())
+            {
+                Some(user) => self.invalidate_member(server, user).await,
+                None => self.invalidate_server_lookups(server).await,
+            }
+        }
         self.events().publish(event);
     }
 

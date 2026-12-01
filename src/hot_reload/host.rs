@@ -857,6 +857,12 @@ impl Cog for ProcessCog {
                     .find(|info| info.name == command.name)
                     .map(|info| crate::commands::RegisteredCommand {
                         info: info.clone(),
+                        permission: self
+                            .generation
+                            .manifest
+                            .permissions
+                            .get(&info.name)
+                            .cloned(),
                         handler: command.handler,
                         preparation: Some(crate::commands::CommandPreparation {
                             schema: self
@@ -1025,6 +1031,17 @@ impl Cog for ProcessCog {
         self.listen_result(
             Listener::ChangeEvent,
             CogEvent::ChangeEvent {
+                event: event.clone(),
+            },
+            client,
+        )
+        .await
+    }
+
+    async fn on_access_event(&self, client: &Client, event: &crate::AccessEvent) -> Result<()> {
+        self.listen_result(
+            Listener::AccessEvent,
+            CogEvent::AccessEvent {
                 event: event.clone(),
             },
             client,

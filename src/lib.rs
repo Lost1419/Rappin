@@ -114,6 +114,10 @@ mod change_events;
 pub use change_events::{
     BotServerChange, ChangeEvent, MessageChange, MessageDeleteBulk, MessageUpdate,
 };
+mod access_events;
+pub use access_events::{AccessEvent, BanChange, MemberUpdate, RoleChange};
+mod moderation;
+pub use moderation::{AuditEntry, AuditLogQuery};
 mod state;
 #[cfg(feature = "derive")]
 pub use rappin_rs_derive::FromArgs;

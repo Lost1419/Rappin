@@ -39,6 +39,30 @@ pub trait EventHandler: Send + Sync + 'static {
         Ok(())
     }
 
+    /// Process a member, role or ban notification. Errors retain the event's checkpoint barrier.
+    /// The default forwards to `on_unknown_event`.
+    ///
+    /// ```rust
+    /// struct Observer;
+    /// #[async_trait::async_trait]
+    /// impl rappin::EventHandler for Observer {
+    ///     async fn on_access_event(&self, _client: &rappin::Client, event: &rappin::AccessEvent) -> rappin::Result<()> {
+    ///         if let rappin::AccessEvent::MemberUpdate(member) = event {
+    ///             println!("{} has {} roles", member.user_id, member.roles.len());
+    ///         }
+    ///         Ok(())
+    ///     }
+    /// }
+    /// ```
+    async fn on_access_event(
+        &self,
+        client: &Client,
+        event: &crate::AccessEvent,
+    ) -> crate::Result<()> {
+        self.on_unknown_event(client, event.kind(), &event.data())
+            .await
+    }
+
     /// Process a resource lifecycle event. Errors retain the event's checkpoint barrier.
     ///
     /// ```rust

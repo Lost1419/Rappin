@@ -59,6 +59,7 @@ struct CommandDef {
     handler: CommandHandlerFn,
     info: Option<crate::commands::CommandInfo>,
     preparation: Option<crate::commands::CommandPreparation>,
+    permission: Option<crate::Permission>,
 }
 
 #[derive(Clone)]
@@ -130,7 +131,9 @@ fn prepare_prefixes(prefixes: &mut Vec<String>) {
     prefixes.dedup();
 }
 
-fn advertised_commands(commands: &HashMap<String, CommandDef>) -> Result<Vec<Command>> {
+fn advertised_commands(
+    commands: &HashMap<String, CommandDef>,
+) -> Result<Vec<crate::PublishedCommand>> {
     let mut roots = std::collections::BTreeMap::new();
     let mut ordered: Vec<_> = commands.iter().collect();
     ordered.sort_by_key(|(name, _)| *name);
@@ -154,11 +157,17 @@ fn advertised_commands(commands: &HashMap<String, CommandDef>) -> Result<Vec<Com
                 .as_ref()
                 .map(|info| info.slash_options.clone())
                 .unwrap_or_default();
-            Command::new(parts[0], &def.description).options(options)
+            let command = crate::PublishedCommand::from(
+                Command::new(parts[0], &def.description).options(options),
+            );
+            match &def.permission {
+                Some(permission) => command.permission(permission.clone()),
+                None => command,
+            }
         });
     }
     let result: Vec<_> = roots.into_values().collect();
-    crate::validation::validate_commands(&result)?;
+    crate::validation::validate_published_commands(&result)?;
     Ok(result)
 }
 fn insert_registered(
@@ -167,6 +176,9 @@ fn insert_registered(
     cog_name: Option<String>,
 ) -> Result<()> {
     command.info.validate()?;
+    if let Some(permission) = &command.permission {
+        crate::validation::validate_command_permission(permission, &command.info.name)?;
+    }
     let mut names = vec![command.info.name.clone()];
     names.extend(command.info.aliases.clone());
     let mut unique = std::collections::HashSet::new();
@@ -196,6 +208,7 @@ fn insert_registered(
                 handler: command.handler.clone(),
                 info: Some(command.info.clone()),
                 preparation: command.preparation.clone(),
+                permission: command.permission.clone(),
             },
         );
     }
@@ -606,6 +619,7 @@ impl BotHandle {
                     info: info.clone(),
                     handler: Arc::new(|_| Box::pin(async { Ok(()) })),
                     preparation: None,
+                    permission: None,
                 },
                 replacing_cog.map(str::to_owned),
             )?;
@@ -614,7 +628,10 @@ impl BotHandle {
         let mut routes = planned.keys().cloned().collect::<Vec<_>>();
         routes.sort();
         Ok(RegistrationPlan {
-            advertised,
+            advertised: advertised
+                .into_iter()
+                .map(|published| published.command)
+                .collect(),
             routes,
             replacing_cog: replacing_cog.map(str::to_owned),
         })
@@ -679,6 +696,7 @@ impl BotHandle {
                         handler: command.handler,
                         info: None,
                         preparation: None,
+                        permission: None,
                     },
                 );
             }
@@ -875,12 +893,27 @@ impl BotHandle {
         self.install_cog(cog, true, None).await
     }
 
-    async fn publish_commands(&self, commands: &[Command]) -> Result<Vec<Command>> {
-        if self.inner.interaction_commands {
-            crate::ApiExt::set_interaction_commands(self.client(), commands, true).await
-        } else {
-            self.client().set_commands(commands).await
+    async fn publish_commands(&self, commands: &[crate::PublishedCommand]) -> Result<Vec<Command>> {
+        let published = crate::ApiExt::publish_command_set(
+            self.client(),
+            commands,
+            self.inner.interaction_commands.then_some(true),
+        )
+        .await?;
+        for wanted in commands.iter().filter(|c| c.permission.is_some()) {
+            if !published.iter().any(|actual| {
+                actual.command.name == wanted.command.name && actual.permission == wanted.permission
+            }) {
+                warn!(
+                    "Yapin did not confirm the permission for /{}; everyone may be able to use it",
+                    wanted.command.name
+                );
+            }
         }
+        Ok(published
+            .into_iter()
+            .map(|published| published.command)
+            .collect())
     }
     /// Synchronize a consistent command snapshot without blocking normal dispatch.
     /// # Example
@@ -1186,6 +1219,7 @@ impl BotBuilder {
                 handler: wrapped_handler,
                 info: None,
                 preparation: None,
+                permission: None,
             },
         );
         self
@@ -1243,6 +1277,7 @@ impl BotBuilder {
                 handler: wrapped_handler,
                 info: None,
                 preparation: None,
+                permission: None,
             },
         );
         self
@@ -2298,6 +2333,23 @@ impl Bot {
                     failure::catch(cog.on_resource_event(self.handle.client(), &resource)).await?;
                 }
             }
+            EventData::Access(access) => {
+                if let Some(ref handler) = self.handle.inner.event_handler {
+                    failure::catch(handler.on_access_event(self.client(), &access)).await?;
+                }
+                let cogs: Vec<_> = self
+                    .handle
+                    .inner
+                    .cogs
+                    .read()
+                    .await
+                    .values()
+                    .cloned()
+                    .collect();
+                for cog in cogs {
+                    failure::catch(cog.on_access_event(self.client(), &access)).await?;
+                }
+            }
             EventData::Unknown { kind, data } => {
                 debug!("Received unhandled event type: {}", kind);
                 if let Some(ref h) = self.handle.inner.event_handler {
@@ -2381,8 +2433,11 @@ impl Bot {
         let mut matched_command: Option<String> = None;
         let mut matched_args = String::new();
 
+        // Yapin refused this author's command, so no part of the message may run one.
+        if let Some(denied) = &msg.command_denied {
+            debug!("Skipping commands: Yapin denied '{denied}' for this author");
         // Check if message comes pre-parsed as a slash command
-        if let Some(ref cmd_name) = msg.command {
+        } else if let Some(ref cmd_name) = msg.command {
             matched_command = Some(cmd_name.to_lowercase());
             matched_args = msg.args.clone().unwrap_or_default();
         } else if let Some(ref content) = msg.content {

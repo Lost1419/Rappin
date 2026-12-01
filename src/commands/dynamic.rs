@@ -449,6 +449,7 @@ impl CommandSchema {
 pub struct DynamicCommandSpec {
     schema: CommandSchema,
     checks: Vec<Arc<dyn CommandCheck>>,
+    permission: Option<crate::Permission>,
 }
 impl DynamicCommandSpec {
     /// Create a runtime binding; registration validates its definition.
@@ -477,7 +478,20 @@ impl DynamicCommandSpec {
         Self {
             schema,
             checks: vec![],
+            permission: None,
         }
+    }
+    /// Ask Yapin to show and accept this root command only for people with a permission.
+    /// See [`crate::CommandSpec::platform_permission`] for what Yapin does not cover.
+    ///
+    /// ```
+    /// use rappin::{CommandSchema, DynamicCommandSpec, Permission};
+    /// let schema = CommandSchema { name: "ban".into(), description: "Ban".into(), aliases: vec![], arguments: vec![] };
+    /// let spec = DynamicCommandSpec::new(schema).platform_permission(Permission::ban_members());
+    /// ```
+    pub fn platform_permission(mut self, permission: crate::Permission) -> Self {
+        self.permission = Some(permission);
+        self
     }
     /// Append a normal command check, re-evaluated at execution.
     ///
@@ -539,6 +553,7 @@ impl DynamicCommandSpec {
         let handler = Arc::new(handler);
         Ok(RegisteredCommand {
             info,
+            permission: self.permission,
             preparation: Some(CommandPreparation {
                 worker_checks: false,
                 schema: Some(schema.clone()),

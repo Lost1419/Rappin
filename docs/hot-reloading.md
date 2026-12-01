@@ -38,7 +38,7 @@ edition = "2021"
 default-run = "my-bot"
 
 [dependencies]
-rappin = { package = "rappin-rs", version = "0.2.1", features = ["hot-reload"] }
+rappin = { package = "rappin-rs", version = "0.2.2", features = ["hot-reload"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -261,12 +261,14 @@ protocol compatibility. The worker example includes `roll` and `question`.
 ### Worker transport and command definitions
 
 Rappin 0.2.x requires protocol 13 for both the parent and every worker. It carries
-slash option declarations, typed change events, structured errors, message
+slash option declarations, typed change and access events, structured errors, message
 completion and operation IDs for checked message-command invocations. It also
 supports permission lookups, UI callbacks, public reads and bounded uploads. Upload chunks
 are 64 KiB, total upload data is bounded to 12 MiB and ordinary frames to 1 MiB.
 Rebuild the parent and every worker together when migrating from 0.1 or a
 0.2.0-dev prerelease. Unsupported versions fail before routes are published.
+Workers that register `Listener::AccessEvent` or set `platform_permission` need a
+0.2.2 or newer parent. An older parent rejects the listener and ignores the permission.
 
 During durable startup recovery, the parent can
 [resume a proven unfinished step](https://github.com/Lost1419/Rappin/blob/main/docs/shared-ingress.md#resume-a-proven-unfinished-step)

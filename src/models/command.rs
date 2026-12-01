@@ -91,3 +91,47 @@ impl CommandList {
         }
     }
 }
+
+/// A published slash command together with the permission Yapin requires to use it.
+///
+/// [`Command`] itself carries no permission. Publish with this type to keep one, because
+/// publication replaces every command and an omitted permission means everyone.
+///
+/// ```rust
+/// use rappin::{Command, Permission, PublishedCommand};
+/// let ban = PublishedCommand::from(Command::new("ban", "Ban a member"))
+///     .permission(Permission::ban_members());
+/// assert_eq!(serde_json::to_value(&ban).unwrap()["permission"], "ban_members");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PublishedCommand {
+    /// Command name, description and options.
+    #[serde(flatten)]
+    pub command: Command,
+    /// Permission people need to see and use it. None means everyone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<crate::Permission>,
+}
+impl PublishedCommand {
+    /// Require one permission.
+    ///
+    /// ```rust
+    /// use rappin::{Command, Permission, PublishedCommand};
+    /// let command = PublishedCommand::from(Command::new("purge", "Clean up"))
+    ///     .permission(Permission::manage_messages());
+    /// assert!(command.permission.is_some());
+    /// ```
+    pub fn permission(mut self, permission: crate::Permission) -> Self {
+        self.permission = Some(permission);
+        self
+    }
+}
+impl From<Command> for PublishedCommand {
+    fn from(command: Command) -> Self {
+        Self {
+            command,
+            permission: None,
+        }
+    }
+}

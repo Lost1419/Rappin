@@ -46,6 +46,8 @@ pub enum Listener {
     ResourceEvent,
     /// Fallible message and bot membership listener.
     ChangeEvent,
+    /// Fallible member, role and ban listener. Requires a 0.2.2 or newer parent.
+    AccessEvent,
 }
 
 /// Serializable handler input. The bot credential is never part of this message.
@@ -143,6 +145,11 @@ pub enum CogEvent {
     ChangeEvent {
         /// Original typed parent-delivered notification.
         event: crate::ChangeEvent,
+    },
+    /// A member, role or ban notification.
+    AccessEvent {
+        /// Original typed parent-delivered notification.
+        event: crate::AccessEvent,
     },
     /// An installed shared command with resolved arguments and original interaction.
     InteractionCommand {
@@ -313,6 +320,9 @@ pub(super) struct Manifest {
     pub listeners: Vec<Listener>,
     #[serde(default)]
     pub help: Vec<crate::commands::CommandInfo>,
+    /// Platform permissions by root command name.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub permissions: std::collections::BTreeMap<String, crate::Permission>,
 }
 impl Manifest {
     pub fn validate(&self) -> Result<()> {
@@ -381,6 +391,16 @@ impl Manifest {
                     "schemas require unique matching help metadata",
                 ));
             }
+        }
+        for (name, permission) in &self.permissions {
+            // Enforced only for commands registered through their help entry.
+            if !self.help.iter().any(|info| info.name == *name) {
+                return Err(Error::validation(
+                    "cog.permissions",
+                    "permissions require existing command help",
+                ));
+            }
+            crate::validation::validate_command_permission(permission, name)?;
         }
         let mut seen = std::collections::HashSet::new();
         if self.buttons.len() > 100

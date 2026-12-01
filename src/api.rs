@@ -388,7 +388,8 @@ pub trait ApiExt: Api {
         Ok(receipt.channel)
     }
 
-    /// Read this bot's published slash commands, including options.
+    /// Read this bot's published slash commands, including options. Use
+    /// `get_published_commands` to keep their permissions when republishing.
     ///
     /// ```no_run
     /// async fn read(api: &impl rappin::Api) -> rappin::Result<Vec<rappin::Command>> {
@@ -401,7 +402,152 @@ pub trait ApiExt: Api {
         decode_field(self, value, "commands")
     }
 
-    /// Replace all published slash commands. Omit the interaction setting to use Yapin's default.
+    /// Read this bot's published slash commands with their permissions.
+    ///
+    /// ```no_run
+    /// async fn read(api: &impl rappin::Api) -> rappin::Result<()> {
+    ///     use rappin::ApiExt;
+    ///     for published in api.get_published_commands().await? {
+    ///         println!("{}: {:?}", published.command.name, published.permission);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    async fn get_published_commands(&self) -> Result<Vec<crate::PublishedCommand>> {
+        let value = self.request(Method::GET, "/commands", None).await?;
+        decode_field(self, value, "commands")
+    }
+
+    /// Replace all published slash commands, including who may use each one. Compare the
+    /// returned permissions with the requested ones: Yapin is testing this setting.
+    ///
+    /// ```no_run
+    /// async fn publish(api: &impl rappin::Api) -> rappin::Result<()> {
+    ///     use rappin::{ApiExt, Command, Permission, PublishedCommand};
+    ///     let ban = PublishedCommand::from(Command::new("ban", "Ban a member"))
+    ///         .permission(Permission::ban_members());
+    ///     let published = api.publish_command_set(&[ban], Some(true)).await?;
+    ///     assert!(published[0].permission.is_some());
+    ///     Ok(())
+    /// }
+    /// ```
+    async fn publish_command_set(
+        &self,
+        commands: &[crate::PublishedCommand],
+        interactions: Option<bool>,
+    ) -> Result<Vec<crate::PublishedCommand>> {
+        crate::validation::validate_published_commands(commands)?;
+        let mut body = json!({"commands": commands});
+        if let Some(enabled) = interactions {
+            body["interactions"] = json!(enabled);
+        }
+        let value = self.request(Method::PUT, "/commands", Some(body)).await?;
+        decode_field(self, value, "commands")
+    }
+
+    /// Show the bot as typing in a channel for about six seconds. Call it again every five
+    /// seconds while working; Yapin skips calls less than three seconds apart.
+    ///
+    /// ```no_run
+    /// # use rappin::{Client, ApiExt};
+    /// # async fn run(client: &Client, channel: uuid::Uuid) -> rappin::Result<()> {
+    /// client.start_typing(channel).await?;
+    /// # Ok(()) }
+    /// ```
+    async fn start_typing(&self, channel: impl Into<crate::ChannelId> + Send) -> Result<()> {
+        let channel = Uuid::from(channel.into());
+        self.request(Method::POST, &format!("/channels/{channel}/typing"), None)
+            .await?;
+        Ok(())
+    }
+
+    /// Find members whose username, display name or nickname starts with the text, best
+    /// matches first. The limit is 1 to 100 and defaults to 100. Yapin allows 30 searches a
+    /// minute and needs at least two characters in servers over 5,000 members. Use
+    /// `Client::search_members` for an exact name with completeness evidence.
+    ///
+    /// ```no_run
+    /// # use rappin::{Client, ApiExt};
+    /// # async fn run(client: &Client, server: uuid::Uuid) -> rappin::Result<()> {
+    /// for member in client.find_members(server, "sam", Some(10)).await? {
+    ///     println!("{}", member.effective_name());
+    /// }
+    /// # Ok(()) }
+    /// ```
+    async fn find_members(
+        &self,
+        server: impl Into<crate::ServerId> + Send,
+        query: &str,
+        limit: Option<u32>,
+    ) -> Result<Vec<crate::Member>> {
+        let server = Uuid::from(server.into());
+        let path = crate::moderation::member_query_path(server, query, limit)?;
+        let value = self.request(Method::GET, &path, None).await?;
+        decode_field(self, value, "members")
+    }
+
+    /// Make an invite link that never expires and has no use limit. Needs Create Invite.
+    ///
+    /// ```no_run
+    /// # use rappin::{Client, ApiExt};
+    /// # async fn run(client: &Client, server: uuid::Uuid) -> rappin::Result<()> {
+    /// let invite = client.create_invite(server).await?;
+    /// println!("{:?}", invite.url);
+    /// # Ok(()) }
+    /// ```
+    async fn create_invite(
+        &self,
+        server: impl Into<crate::ServerId> + Send,
+    ) -> Result<crate::Invite> {
+        let server = Uuid::from(server.into());
+        let value = self
+            .request(Method::POST, &format!("/servers/{server}/invites"), None)
+            .await?;
+        decode_field(self, value, "invite")
+    }
+
+    /// Delete an invite by code. The bot's own need no permission, others need Manage Server.
+    ///
+    /// ```no_run
+    /// # use rappin::{Client, ApiExt};
+    /// # async fn run(client: &Client, server: uuid::Uuid) -> rappin::Result<()> {
+    /// client.delete_invite(server, "gamenight").await?;
+    /// # Ok(()) }
+    /// ```
+    async fn delete_invite(
+        &self,
+        server: impl Into<crate::ServerId> + Send,
+        code: &str,
+    ) -> Result<()> {
+        let path = crate::moderation::invite_path(Uuid::from(server.into()), code)?;
+        self.request(Method::DELETE, &path, None).await?;
+        Ok(())
+    }
+
+    /// Read one audit log page, newest first. Needs View Audit Log or Manage Server.
+    ///
+    /// ```no_run
+    /// # use rappin::{Client, ApiExt, AuditLogQuery};
+    /// # async fn run(client: &Client, server: uuid::Uuid) -> rappin::Result<()> {
+    /// let mut query = AuditLogQuery::new().action("member_ban").limit(100);
+    /// let page = client.get_audit_log(server, &query).await?;
+    /// if let Some(last) = page.last() {
+    ///     query = query.before(last.id);
+    /// }
+    /// # let _ = query; Ok(()) }
+    /// ```
+    async fn get_audit_log(
+        &self,
+        server: impl Into<crate::ServerId> + Send,
+        query: &crate::AuditLogQuery,
+    ) -> Result<Vec<crate::AuditEntry>> {
+        let path = crate::moderation::audit_log_path(Uuid::from(server.into()), query)?;
+        let value = self.request(Method::GET, &path, None).await?;
+        decode_field(self, value, "entries")
+    }
+
+    /// Replace all published slash commands. Permissions set with `publish_command_set` are
+    /// removed. Omit the interaction setting to use Yapin's default.
     ///
     /// ```no_run
     /// async fn publish(api: &impl rappin::Api) -> rappin::Result<()> {

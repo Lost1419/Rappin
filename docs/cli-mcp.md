@@ -170,13 +170,14 @@ commands are never exposed as MCP file-selection tools. The inline-argument limi
 remains 128 KiB. Use CLI `--max-retry-wait SECONDS` or TOML `max_retry_wait` to
 configure the total wait budget (default 30 seconds).
 
-## Threads, reactions and slash publication
+## Threads, reactions, typing and slash publication
 
-The shared catalogue exposes `list_threads`, `create_thread`,
+The shared catalogue exposes `start_typing`, `list_threads`, `create_thread`,
 `edit_thread`, `delete_thread`, `moderate_reactions`, `list_slash_commands`,
 and `publish_slash_commands`. Use `tools call` or `platform` with an arguments
 file, or pass the same JSON arguments to MCP. Slash publication replaces all
-commands for the configured bot and supports a write preview.
+commands for the configured bot, including each command's `permission`, and supports
+a write preview. An omitted permission lets everyone use the command.
 
 Send a caller-assigned nonce in `send_message.body.nonce` or a body file passed to
 `messages send`. The shared tool puts the receipt under `messages[0]`,

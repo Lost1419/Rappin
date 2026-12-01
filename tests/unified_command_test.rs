@@ -310,7 +310,7 @@ impl FromArgs for Count{fn parse(a:&mut Arguments)->std::result::Result<Self,Com
     let first=ctx.say("confirmed").await?;let cause=ctx.say("uncertain").await.unwrap_err();
     Err(Error::PartialWrite{completed:vec![serde_json::json!({"message":first})],failed_step:2,source:Box::new(cause)})
  })
- .command_spec(CommandSpec::<Arguments>::new("find","Find").slash_options([
+ .command_spec(CommandSpec::<Arguments>::new("find","Find").platform_permission(Permission::manage_messages()).slash_options([
     SlashOption::new("query", SlashOptionKind::String),
  ]), |ctx, _args| async move {
     let values=ctx.parse_slash_options()?;
@@ -323,6 +323,11 @@ impl FromArgs for Count{fn parse(a:&mut Arguments)->std::result::Result<Self,Com
  }))
  .listen(Listener::ChangeEvent, |ctx| async move {
     assert!(matches!(ctx.event, CogEvent::ChangeEvent { event: ChangeEvent::ServerRemove(_) }));
+    Ok(())
+ })
+ .listen(Listener::AccessEvent, |ctx| async move {
+    let CogEvent::AccessEvent { event: AccessEvent::MemberUpdate(member) } = &ctx.event else { panic!("access event") };
+    ctx.send_message(member.user_id, &CreateMessage::new(format!("roles {}", member.roles.len()))).await?;
     Ok(())
  })
  .on_interaction(|_|async{panic!("registered worker command reached generic UI listener")})
@@ -352,6 +357,14 @@ impl FromArgs for Count{fn parse(a:&mut Arguments)->std::result::Result<Self,Com
                 support::response(200, receipt()),
                 support::response(502, json!({"error":"uncertain"})),
             ],
+        ),
+        (
+            format!("POST /channels/{}/messages", Uuid::from_u128(44)),
+            vec![support::response(200, receipt())],
+        ),
+        (
+            "PUT /commands".into(),
+            vec![support::response(200, json!({"commands":[]}))],
         ),
         (callback(2), vec![support::response(200, json!({}))]),
         (callback(4), vec![support::response(200, json!({}))]),
@@ -429,6 +442,15 @@ impl FromArgs for Count{fn parse(a:&mut Arguments)->std::result::Result<Self,Com
     )
     .await
     .unwrap();
+    bot.process_event(
+        serde_json::from_value(json!({"id":10,"type":"member_update","data":{
+            "server_id":Uuid::from_u128(3),"user_id":Uuid::from_u128(44),"roles":[Uuid::nil()]
+        }}))
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+    bot.handle().sync_commands().await.unwrap();
     bot.process_event(interaction("report", "can't reproduce this", 9))
         .await
         .unwrap();
@@ -437,6 +459,23 @@ impl FromArgs for Count{fn parse(a:&mut Arguments)->std::result::Result<Self,Com
     http.await.unwrap();
     let mut writes = vec![];
     while let Ok(request) = requests.try_recv() {
+        if request.starts_with("PUT /commands") {
+            let (_, body) = request.split_once("\r\n\r\n").unwrap();
+            let body: serde_json::Value = serde_json::from_str(body).unwrap();
+            let commands = body["commands"].as_array().unwrap();
+            for command in commands {
+                assert_eq!(
+                    command.get("permission").and_then(|p| p.as_str()),
+                    (command["name"] == "find").then_some("manage_messages")
+                );
+            }
+            assert!(commands.iter().any(|command| command["name"] == "find"));
+            continue;
+        }
+        if request.starts_with(&format!("POST /channels/{}/", Uuid::from_u128(44))) {
+            assert!(request.contains("roles 1"));
+            continue;
+        }
         if request.starts_with("POST ") {
             writes.push(request);
         }

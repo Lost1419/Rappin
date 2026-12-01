@@ -66,6 +66,21 @@ impl Event {
         if let Some(change) = self.parse_change()? {
             return Ok(EventData::Change(change));
         }
+        match self.parse_access() {
+            Ok(Some(access)) => return Ok(EventData::Access(access)),
+            Ok(None) => (),
+            Err(e) => {
+                tracing::warn!(
+                    "Failed to parse '{}' event: {}. Falling back to Unknown.",
+                    self.kind,
+                    e
+                );
+                return Ok(EventData::Unknown {
+                    kind: self.kind.clone(),
+                    data: self.data.clone(),
+                });
+            }
+        }
         match self.kind.as_str() {
             "dm_message" => DmMessageEvent::deserialize(&self.data).map(EventData::DmMessage),
             "message" => match serde::Deserialize::deserialize(&self.data) {
@@ -277,6 +292,8 @@ pub enum EventData {
     Resource(
         #[doc = "Original resource event kind, identity and lossless data."] crate::ResourceEvent,
     ),
+    /// A member, role or ban notification.
+    Access(#[doc = "Typed notification with its original scope."] crate::AccessEvent),
 }
 
 /// Typed DM delivery, with no server command interpretation.
@@ -430,6 +447,10 @@ pub struct MessageEvent {
     /// Targeted bot IDs if command was targeted to specific bots.
     #[serde(default)]
     pub command_for: Option<Vec<Uuid>>,
+    /// Published command name the author lacks permission for. Yapin omits `command` and `args`
+    /// and the SDK dispatches no command from this message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_denied: Option<String>,
     /// Whether the bot was directly mentioned in the message.
     #[serde(default)]
     pub mentioned: Option<bool>,

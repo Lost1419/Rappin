@@ -388,6 +388,24 @@ pub(super) struct InvocationSnapshot {
     pub(super) cog: Option<Arc<dyn Cog>>,
 }
 impl InvocationSnapshot {
+    /// Explicit invocation must not run the command Yapin refused for this author.
+    fn check_platform_denial(&self, ctx: &MessageContext, path: &str) -> Result<()> {
+        let Some(denied) = &ctx.event.command_denied else {
+            return Ok(());
+        };
+        let canonical = self.def.info.as_ref().map_or(path, |info| &info.name);
+        if [path, canonical].iter().any(|name| {
+            name.split(' ')
+                .next()
+                .is_some_and(|root| root.eq_ignore_ascii_case(denied))
+        }) {
+            return Err(crate::commands::CommandError::Denied(
+                "Yapin requires a permission you don't have for this command".into(),
+            )
+            .into());
+        }
+        Ok(())
+    }
     fn same_binding(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.def.handler, &other.def.handler)
             && match (&self.cog, &other.cog) {
@@ -524,6 +542,7 @@ impl BotHandle {
                 let snapshot = self.invocation_snapshot(&path).await.ok_or_else(|| {
                     Error::validation("invocation.command", "command was unloaded")
                 })?;
+                snapshot.check_platform_denial(ctx, &path)?;
                 let mut context = ctx.clone();
                 context.command = Some(path);
                 context.args = args;
@@ -815,6 +834,9 @@ impl BotHandle {
         snapshot: InvocationSnapshot,
     ) -> InvocationOutcome {
         let name = ctx.command.clone().unwrap_or_default();
+        if let Err(error) = snapshot.check_platform_denial(&ctx, &name) {
+            return InvocationOutcome::failed(&name, error, false);
+        }
         let mut origin = ORIGIN.with(Clone::clone);
         if origin.depth >= MAX_INVOCATION_DEPTH {
             return InvocationOutcome::failed(

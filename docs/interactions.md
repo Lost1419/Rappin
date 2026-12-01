@@ -190,6 +190,34 @@ let bot = Bot::builder("example").registered_command(command).build()?;
 # Ok::<(), rappin::Error>(())
 ```
 
+### Who can use a command
+
+Set `CommandSpec::platform_permission` to have Yapin show and accept a root command
+only for people with a permission. Yapin is testing this (API 1.6.0).
+
+```rust,no_run
+use rappin::{Bot, Check, CommandSpec, Permission};
+
+let ban = CommandSpec::<()>::new("ban", "Ban a member")
+    .platform_permission(Permission::ban_members())
+    .check(Check::permissions([Permission::ban_members()]))
+    .bind_raw(|ctx| async move { ctx.reply("Banned").await });
+let bot = Bot::builder("example").registered_command(ban).build()?;
+# Ok::<(), rappin::Error>(())
+```
+
+Keep the check. Yapin refuses only the published `/ban`, not other prefixes such as
+`!ban`, mentions or local aliases. Synchronization logs a warning when Yapin doesn't
+confirm a permission, because everyone can then use the command.
+
+A refused command can still arrive as a message with `command_denied` set. Rappin runs
+no command from it and refuses explicit invocation of that command. Gates and listeners
+still receive the message, so code with its own command parsing must check
+`MessageEvent::command_denied`.
+
+`publish_command_set` and `get_published_commands` read and write permissions directly.
+`set_commands` and `publish_commands` replace the list without any.
+
 Rappin arms automatic acknowledgement before slash dispatch. An unanswered
 interaction is acknowledged after 10 seconds by default, with the delay
 bounded by the callback deadline. Set `ExecutionConfig::command_auto_ack_after`

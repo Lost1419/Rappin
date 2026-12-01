@@ -440,7 +440,11 @@ fn metadata(
         "edit_thread" | "delete_thread" => (S::Channel("thread"), D::Channels),
         "moderate_reactions" => (S::Channel("channel"), D::Messages),
         "send_sticker" => (S::Channel("channel"), D::Messages),
-        "list_invites" => (S::Server("id"), D::Members),
+        "list_invites" | "create_invite" | "delete_invite" | "find_members" => {
+            (S::Server("id"), D::Members)
+        }
+        "get_audit_log" => (S::Server("id"), D::Servers),
+        "start_typing" => (S::Channel("channel"), D::Messages),
         "list_server_events" | "create_server_event" => (S::Server("id"), D::Events),
         "read_messages" | "get_message" | "get_message_emojis" | "send_message"
         | "edit_message" | "delete_message" | "add_reaction" | "remove_reaction"
@@ -632,7 +636,17 @@ fn metadata(
                 }
             }
         }
-        "list_invites" => {
+        "create_invite" => {
+            permissions.requester = P::All(vec!["create_invite"]);
+            permissions.bot = permissions.requester.clone();
+        }
+        "get_audit_log" => {
+            permissions.requester = P::Any(vec!["view_audit_log", "manage_server"]);
+            permissions.bot = permissions.requester.clone();
+        }
+        // Yapin also lets a bot delete its own invites. The binding cannot establish
+        // who made one, so both principals need Manage Server.
+        "list_invites" | "delete_invite" => {
             permissions.requester = P::All(vec!["manage_server"]);
             permissions.bot = permissions.requester.clone();
         }
@@ -659,6 +673,11 @@ fn metadata(
             | "set_category_override"
             | "delete_category_override"
             | "send_sticker"
+            | "start_typing"
+            | "find_members"
+            | "create_invite"
+            | "delete_invite"
+            | "get_audit_log"
     );
     let library = match scope {
         S::Offline => LibrarySupport::Offline,

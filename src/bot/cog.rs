@@ -183,6 +183,30 @@ pub trait Cog: Send + Sync + 'static {
         Ok(())
     }
 
+    /// Process a member, role or ban notification. Errors retain the event's checkpoint barrier.
+    ///
+    /// ```rust
+    /// struct Observer;
+    /// #[async_trait::async_trait]
+    /// impl rappin::Cog for Observer {
+    ///     fn name(&self) -> &str { "observer" }
+    ///     async fn on_access_event(&self, _client: &rappin::Client, event: &rappin::AccessEvent) -> rappin::Result<()> {
+    ///         if let rappin::AccessEvent::MemberUpdate(member) = event {
+    ///             println!("{} has {} roles", member.user_id, member.roles.len());
+    ///         }
+    ///         Ok(())
+    ///     }
+    /// }
+    /// ```
+    async fn on_access_event(
+        &self,
+        client: &Client,
+        event: &crate::AccessEvent,
+    ) -> crate::Result<()> {
+        let _ = (client, event);
+        Ok(())
+    }
+
     /// Process a resource lifecycle event. Errors retain the event's checkpoint barrier.
     ///
     /// ```rust

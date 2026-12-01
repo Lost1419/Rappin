@@ -627,7 +627,13 @@ impl WorkerCog {
             .as_ref()
             .and_then(|prep| prep.schema.as_deref().cloned());
         let handler = command.handler;
-        self.register_command(
+        let mut this = self;
+        if let Some(permission) = command.permission {
+            this.manifest
+                .permissions
+                .insert(command.info.name.clone(), permission);
+        }
+        this.register_command(
             command.info,
             schema,
             Arc::new(move |ctx| {
@@ -690,6 +696,7 @@ impl WorkerCog {
                 buttons: vec![],
                 listeners: vec![],
                 help: vec![],
+                permissions: Default::default(),
                 schemas: vec![],
             },
             commands: HashMap::new(),
@@ -943,6 +950,7 @@ impl WorkerCog {
                 CogEvent::ReactionRemove { .. } => self.listeners.get(&Listener::ReactionRemove),
                 CogEvent::Interaction { .. } => self.listeners.get(&Listener::Interaction),
                 CogEvent::ChangeEvent { .. } => self.listeners.get(&Listener::ChangeEvent),
+                CogEvent::AccessEvent { .. } => self.listeners.get(&Listener::AccessEvent),
                 CogEvent::UiInteraction { .. } => self.listeners.get(&Listener::UiInteraction),
                 CogEvent::MemberJoin { .. } => self.listeners.get(&Listener::MemberJoin),
                 CogEvent::MemberLeave { .. } => self.listeners.get(&Listener::MemberLeave),

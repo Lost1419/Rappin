@@ -114,9 +114,9 @@ fn validate_inner(descriptor: &Capability, args: &Value) -> Result<ValidatedOper
             crate::resource_api::role_order_ids(&args["body"])?;
         }
         "publish_slash_commands" => {
-            let commands: Vec<crate::Command> =
+            let commands: Vec<crate::PublishedCommand> =
                 serde_json::from_value(args["body"]["commands"].clone())?;
-            crate::validation::validate_commands(&commands)?;
+            crate::validation::validate_published_commands(&commands)?;
         }
         "moderate_reactions" => {
             if args["emoji"].as_str().is_some_and(str::is_empty)
@@ -141,6 +141,12 @@ fn validate_inner(descriptor: &Capability, args: &Value) -> Result<ValidatedOper
             crate::validation::validate_message(body, true)?;
         }
         "edit_thread" => crate::threads::thread_name(args["body"]["name"].as_str())?,
+        "delete_invite" => {
+            crate::moderation::invite_path(
+                uuid::Uuid::nil(),
+                args["code"].as_str().unwrap_or_default(),
+            )?;
+        }
         "send_sticker" => {
             writes.push(json!({"sticker_id":args["sticker"]}));
         }
@@ -257,7 +263,8 @@ pub(super) fn collection_key(name: &str) -> Option<&'static str> {
         "list_channels" => Some("channels"),
         "list_threads" => Some("threads"),
         "list_slash_commands" => Some("commands"),
-        "list_members" => Some("members"),
+        "list_members" | "find_members" => Some("members"),
+        "get_audit_log" => Some("entries"),
         "read_messages" => Some("messages"),
         "search_channels" | "search_members" => Some("matches"),
         "list_emojis" | "get_message_emojis" => Some("emojis"),

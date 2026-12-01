@@ -70,6 +70,15 @@ async fn configure(client: &Client, server: Uuid, channel: Uuid) -> Result<()> {
 - `invite_create` / `invite_delete` dispatch to `EventHandler` and native cog
   hooks, typed `InviteEvent` collectors, and hot-worker listeners. Rebuild workers
   with an updated host before registering these new listener variants.
+- `ApiExt::create_invite` needs Create Invite and returns an invite without expiry
+  or use limit. `delete_invite` removes one by code. Yapin lets a bot delete its own
+  invites; the server-bound capability requires Manage Server for both principals.
+- `ApiExt::get_audit_log` needs View Audit Log or Manage Server. Filter with
+  `AuditLogQuery` and pass the last entry ID to `before` for the next page.
+- `ApiExt::find_members` returns up to 100 members whose username, display name or
+  nickname starts with the text. Use `search_members` for an exact name with
+  completeness evidence.
+- Yapin is testing these four operations (API 1.6.0), so most servers refuse them.
 - `get_server_events` lists upcoming/live events; `create_server_event` requires
   Manage Events or Manage Server. Use a voice `channel_id` or an external
   `location`, plus optional end, announcement channel, repeat and time zone.
@@ -95,7 +104,8 @@ rappin schema --method POST --path '/servers/{id}/events'
 fields of `CreateServerEvent`. `servers everyone-permissions` expects
 `{"permissions":{"send_messages":false}}`, matching the HTTP body.
 
-The shared MCP catalog exposes `get_member_counts`, `list_invites`, `list_roles`,
+The shared MCP catalog exposes `get_member_counts`, `list_invites`,
+`create_invite`, `delete_invite`, `find_members`, `get_audit_log`, `list_roles`,
 `create_role`, `edit_role`, `delete_role`, `set_everyone_permissions`,
 `get_channel_permissions`, `set_channel_permissions`, `clear_channel_permissions`,
 `set_category_permissions`, `clear_category_permissions`, `list_server_events`

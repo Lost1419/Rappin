@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.2 — 2026-12-01
+
+Compatible with 0.2.1. Security fixes plus opt-in support for Yapin API 1.6.0.
+
+### Security
+
+- Run no command from a message Yapin marked `command_denied`. Earlier versions ignored the field and could still match the text as a prefix command. Explicit invocation of the denied command is refused too. Listeners and gates still receive the message, with the new `MessageEvent::command_denied`.
+- Update `url` to 2.5.9 in the bundled lockfile for RUSTSEC-2026-0592.
+
+### Yapin API 1.6.0
+
+Yapin is testing everything in 1.6.0 (flag `bot_api_v16`), so most servers refuse it for now. The new capability entries are `test_servers_only`.
+
+- Add `CommandSpec::platform_permission` and `DynamicCommandSpec::platform_permission` for native and worker commands, and `PublishedCommand` with `get_published_commands` and `publish_command_set`. Yapin enforces the permission only for the published `/name`, so keep command checks for other prefixes and aliases. Synchronization warns when Yapin doesn't confirm a permission. `Command`, `get_commands` and `set_commands` carry no permission: republishing with them removes it.
+- Add `start_typing`, `find_members`, `create_invite`, `delete_invite` and `get_audit_log` to `ApiExt`, the CLI and MCP.
+- Decode `member_update`, `role_create`, `role_update`, `role_delete`, `ban_add` and `ban_remove` as `EventData::Access`. Handle them with `on_access_event` on handlers and cogs or `Listener::AccessEvent` in workers. `EventHandler::on_access_event` forwards to `on_unknown_event` by default. The events drop cached members and roles.
+- Add `Permission::host_giveaways` and update the bundled contract.
+
+Worker protocol 13 is unchanged. Workers that use `Listener::AccessEvent` or `platform_permission` need a 0.2.2 parent.
+
 ## 0.2.1 — 2026-11-19
 
 Compatible with 0.2.0. Every addition is opt-in or a fix.

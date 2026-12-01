@@ -6,9 +6,9 @@ run-name: 'Yapin API watch · ${{ github.event_name }} · #${{ github.run_number
 # issue (or comments on the open one). Only public, unauthenticated URLs.
 on:
   schedule:
-    # 19:00 UTC = 12:00 MST (UTC-7). GitHub cron is always UTC and has no DST;
-    # noon Mountain daylight time would be 18:00 UTC. Runs can start late.
-    - cron: '0 19 * * *'
+    # 18:37 UTC = 11:37 MST (UTC-7). GitHub cron is always UTC and has no DST.
+    # Runs at 19:00 started 5 to 7 hours late; GitHub delays the top of the hour most.
+    - cron: '37 18 * * *'
   workflow_dispatch:
   pull_request:
     branches: [ main ]

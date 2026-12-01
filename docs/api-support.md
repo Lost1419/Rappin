@@ -9,7 +9,8 @@ different versions.
 | 0.1.29 | API 1.3.0, captured 8 November 2026 UTC | [All 76 operations](https://github.com/Lost1419/Rappin/blob/main/docs/api-support-0.1.29.md) | [JSON](https://github.com/Lost1419/Rappin/blob/main/docs/api-support-0.1.29.json) |
 | 0.1.28 | API 1.3.0, captured 8 November 2026 UTC | [Feature support](https://github.com/Lost1419/Rappin/blob/main/docs/api-support-0.1.28.md) | [JSON](https://github.com/Lost1419/Rappin/blob/main/docs/api-support-0.1.28.json) |
 
-For 0.2.x, the [0.2.0 changelog](../CHANGELOG.md#yapin-api-150) covers API 1.5.0 support.
+For 0.2.x, the [0.2.0 changelog](../CHANGELOG.md#yapin-api-150) covers API 1.5.0 support
+and the [0.2.2 changelog](../CHANGELOG.md#yapin-api-160) covers API 1.6.0.
 It also records which operations Yapin currently restricts to test servers, from a
 live check on 19 November 2026. No per-operation report has been published for
 0.2.x yet. The [0.1.35 changelog](../CHANGELOG.md#0135--2026-11-14) records the

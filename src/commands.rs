@@ -624,7 +624,8 @@ macro_rules! id_conversions {
 id_conversions!(UserId);
 id_conversions!(ChannelId);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 /// Server permission name. Construction labels a requirement; it does not grant access.
 ///
 /// # Example
@@ -643,6 +644,15 @@ impl Permission {
     /// ```
     pub fn use_activities() -> Self {
         Self::new("use_activities")
+    }
+
+    /// Name the giveaway-hosting permission.
+    ///
+    /// ```rust
+    /// assert_eq!(rappin::Permission::host_giveaways().as_str(), "host_giveaways");
+    /// ```
+    pub fn host_giveaways() -> Self {
+        Self::new("host_giveaways")
     }
 
     /// Name a permission requirement without evaluating access.
@@ -1181,6 +1191,7 @@ impl CommandInfo {
 pub struct CommandSpec<A: FromArgs> {
     pub(crate) info: CommandInfo,
     pub(crate) checks: Vec<Arc<dyn CommandCheck>>,
+    permission: Option<Permission>,
     marker: PhantomData<fn() -> A>,
 }
 impl<A: FromArgs> CommandSpec<A> {
@@ -1206,6 +1217,7 @@ impl<A: FromArgs> CommandSpec<A> {
                 slash_options: vec![],
             },
             checks: vec![],
+            permission: None,
             marker: PhantomData,
         }
     }
@@ -1218,6 +1230,25 @@ impl<A: FromArgs> CommandSpec<A> {
     /// ```
     pub fn slash_options(mut self, options: impl IntoIterator<Item = crate::SlashOption>) -> Self {
         self.info.slash_options = options.into_iter().collect();
+        self
+    }
+
+    /// Ask Yapin to show and accept this root command only for people with a permission.
+    ///
+    /// Yapin enforces it for the published `/name`. Local aliases and other prefixes such as
+    /// `!name` never reach that check, so keep a [`Check::permissions`] on commands that need
+    /// protection. Yapin is testing this setting; a warning is logged at synchronization when
+    /// it isn't confirmed.
+    ///
+    /// ```
+    /// use rappin::{Check, CommandSpec, Permission};
+    /// let spec = CommandSpec::<()>::new("ban", "Ban a member")
+    ///     .platform_permission(Permission::ban_members())
+    ///     .check(Check::permissions([Permission::ban_members()]));
+    /// assert_eq!(spec.info().name, "ban");
+    /// ```
+    pub fn platform_permission(mut self, permission: Permission) -> Self {
+        self.permission = Some(permission);
         self
     }
 
@@ -1312,6 +1343,7 @@ impl<A: FromArgs> CommandSpec<A> {
         });
         RegisteredCommand {
             info: self.info,
+            permission: self.permission,
             preparation: Some(CommandPreparation {
                 worker_checks: false,
                 schema: schema.map(Arc::new),
@@ -1373,6 +1405,7 @@ pub struct RegisteredCommand {
     pub info: CommandInfo,
     pub(crate) handler: crate::bot::CommandHandlerFn,
     pub(crate) preparation: Option<CommandPreparation>,
+    pub(crate) permission: Option<Permission>,
 }
 #[derive(Clone)]
 pub(crate) struct CommandPreparation {

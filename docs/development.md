@@ -60,7 +60,7 @@ cargo audit --no-fetch --file fuzz/Cargo.lock
 
 ## Daily Yapin API watch
 
-`.github/workflows/yapin-api-watch.yml` runs every day at 19:00 UTC (12:00 MST) and on
+`.github/workflows/yapin-api-watch.yml` runs every day at 18:37 UTC (11:37 MST) and on
 manual dispatch. It snapshots Yapin's public contract with `skills/yapin-api-audit`,
 then compares it with the previous day's snapshot (kept in the Actions cache) and with
 the bundled `docs/openapi.json`. The run summary lists both results. A live change, such

@@ -1,10 +1,11 @@
 # Resources and computed permissions
 
-The bundled Yapin API 1.5.0 contract was captured on 15 November 2026. Computed
+The bundled Yapin API 1.6.0 contract was captured on 1 December 2026. Computed
 permissions, explicit overrides, role lookup and ordering, resolution, stickers,
 and resource lifecycle events retain their documented testing requirements.
 Threads and reaction moderation are available under the API's ordinary
-visibility and permission rules.
+visibility and permission rules. While resolution is in testing, a bot it isn't on for
+gets a 403 for every ID. Everything added in API 1.6.0 is also in testing.
 
 ## Computed permissions
 
@@ -191,3 +192,39 @@ Message edits and deletes and bot server membership changes decode as
 `EventData::Change`. Implement fallible `on_change_event` on a native handler or
 cog, or register `Listener::ChangeEvent` in a worker. A callback failure retains
 the normal checkpoint barrier.
+
+## Member, role and ban events
+
+`member_update`, `role_create`, `role_update`, `role_delete`, `ban_add` and
+`ban_remove` decode as `EventData::Access`. Yapin is testing them and sends ban
+events only to bots with Ban Members. Implement `on_access_event` on a native
+handler or cog, or register `Listener::AccessEvent` in a worker. A handler that
+does not implement it receives the raw payload through `on_unknown_event`.
+
+```rust,no_run
+use rappin::{AccessEvent, Client, EventHandler, Result};
+
+struct Roles;
+#[async_trait::async_trait]
+impl EventHandler for Roles {
+    async fn on_access_event(&self, _client: &Client, event: &AccessEvent) -> Result<()> {
+        match event {
+            AccessEvent::MemberUpdate(member) => println!("{} has {} roles", member.user_id, member.roles.len()),
+            AccessEvent::RoleUpdate(role) => println!("{}: {:?}", role.name, role.permission("administrator")),
+            other => println!("{} in {}", other.kind(), other.server_id()),
+        }
+        Ok(())
+    }
+}
+```
+
+Receiving one of these events drops the cached member or the server's cached
+roles. A missed event leaves them in place until the cache expires, so use
+`Freshness::Refresh` for authorization. A payload that doesn't decode becomes
+`EventData::Unknown` and does not stop intake.
+
+## Typing
+
+`ApiExt::start_typing(channel)` shows the bot as typing for about six seconds.
+Call it again every five seconds during slow work. Sending the message does not
+clear it.

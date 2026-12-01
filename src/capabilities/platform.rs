@@ -5,7 +5,12 @@ use reqwest::Method;
 pub(super) fn is_platform_operation(name: &str) -> bool {
     matches!(
         name,
-        "list_threads"
+        "start_typing"
+            | "find_members"
+            | "create_invite"
+            | "delete_invite"
+            | "get_audit_log"
+            | "list_threads"
             | "create_thread"
             | "edit_thread"
             | "delete_thread"
@@ -102,6 +107,14 @@ pub(super) fn files(value: &Value) -> Result<Vec<UploadFile>> {
     Ok(files)
 }
 impl ValidatedOperation {
+    fn audit_query(&self) -> crate::AuditLogQuery {
+        let mut query = crate::AuditLogQuery::new();
+        query.limit = self.args["limit"].as_u64().map(|n| n as u32);
+        query.before = self.args["before"].as_u64();
+        query.action = self.args["action"].as_str().map(str::to_owned);
+        query.user_id = self.args.get("user").map(|_| self.uuid("user"));
+        query
+    }
     /// Inspect the validated single-request representation for supported operations; this does not assess authority or execute it.
     ///
     /// # Example
@@ -117,6 +130,35 @@ impl ValidatedOperation {
     pub fn api_request(&self) -> Result<OperationRequest> {
         let id = |key: &str| self.args[key].as_str().unwrap_or_default();
         let (method, path, public) = match self.name() {
+            "start_typing" => (
+                Method::POST,
+                format!("/channels/{}/typing", id("channel")),
+                false,
+            ),
+            "find_members" => (
+                Method::GET,
+                crate::moderation::member_query_path(
+                    self.uuid("id"),
+                    id("query"),
+                    self.args["limit"].as_u64().map(|n| n as u32),
+                )?,
+                false,
+            ),
+            "create_invite" => (
+                Method::POST,
+                format!("/servers/{}/invites", id("id")),
+                false,
+            ),
+            "delete_invite" => (
+                Method::DELETE,
+                crate::moderation::invite_path(self.uuid("id"), id("code"))?,
+                false,
+            ),
+            "get_audit_log" => (
+                Method::GET,
+                crate::moderation::audit_log_path(self.uuid("id"), &self.audit_query())?,
+                false,
+            ),
             "list_slash_commands" => (Method::GET, "/commands".into(), false),
             "publish_slash_commands" => (Method::PUT, "/commands".into(), false),
             "list_threads" => {

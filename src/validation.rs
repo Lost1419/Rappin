@@ -426,7 +426,38 @@ pub fn validate_webhook(value: &Value) -> Result<()> {
 }
 
 /// Validate command metadata before changing a running registry.
+pub(crate) fn validate_published_commands(commands: &[crate::PublishedCommand]) -> Result<()> {
+    for published in commands {
+        if let Some(permission) = &published.permission {
+            validate_command_permission(permission, &published.command.name)?;
+        }
+    }
+    command_list(commands.iter().map(|published| &published.command))
+}
+pub(crate) fn validate_command_permission(
+    permission: &crate::Permission,
+    command: &str,
+) -> Result<()> {
+    if command.contains(' ') {
+        return Err(Error::validation(
+            "commands.permission",
+            "Yapin permissions apply to root commands",
+        ));
+    }
+    let key = permission.as_str();
+    if key.is_empty() || key.len() > 64 || !key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+    {
+        return Err(Error::validation(
+            "commands.permission",
+            "expected a permission key such as ban_members",
+        ));
+    }
+    Ok(())
+}
 pub(crate) fn validate_commands(commands: &[crate::Command]) -> Result<()> {
+    command_list(commands.iter())
+}
+fn command_list<'a>(commands: impl ExactSizeIterator<Item = &'a crate::Command>) -> Result<()> {
     if commands.len() > 100 {
         return Err(Error::validation("commands", "maximum 100 commands"));
     }
