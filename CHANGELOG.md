@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 — 2026-12-02
+
+Compatible with 0.2.2.
+
+- Switch to the website API on Cloudflare origin errors (HTTP 520 to 524) from the dedicated bot API, as on 502 and 504. Before, a 521 or 522 outage exhausted intake's read retries against the dead origin and ended `bot.run()`. Yapin's own 503 still doesn't switch.
+- Polling and read availability retries treat 520 to 524 as temporary.
+
 ## 0.2.2 — 2026-12-01
 
 Compatible with 0.2.1. Security fixes plus opt-in support for Yapin API 1.6.0.

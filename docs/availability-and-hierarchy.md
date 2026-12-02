@@ -57,7 +57,7 @@ are five attempts, 120 seconds, 500 ms initial/10 s maximum exponential backoff,
 and 20% downward jitter. Limits are 1–1000 attempts and positive durations.
 
 Retryable failures are connection/request/body transport errors, HTTP
-408/500/502/503/504/520/521/522, and 429 with a server retry hint. Gateway disconnects
+408/500/502/503/504/520–524, and 429 with a server retry hint. Gateway disconnects
 and transient close codes 1000/1001/1006/1011/1012/1013 can recover too. Authentication,
 configuration, malformed payloads, permanent statuses and the client's exhausted
 shared/advised wait budget stay terminal. Existing gateway fallback remains

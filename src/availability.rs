@@ -389,7 +389,7 @@ pub(crate) fn retryable_read(error: &Error) -> bool {
         _ => {
             matches!(
                 error.status_code(),
-                Some(408 | 500 | 502 | 503 | 504 | 520 | 521 | 522)
+                Some(408 | 500 | 502 | 503 | 504 | 520..=524)
             ) || (error.status_code() == Some(429) && error.retry_after().is_some())
         }
     }

@@ -189,7 +189,7 @@ event-processing report exists; they are outside per-command callbacks.
 
 Both transports share the dispatch/checkpoint path. Authentication and permanent
 intake failures bypass command completion callbacks. Polling read retries are
-restricted to transport errors, rate limits and HTTP 408/429/500/502/503/504 with
+restricted to transport errors, rate limits and HTTP 408/429/500/502/503/504/520–524 with
 backoff. Other status, decode and preparation errors stop intake. Gateway-only
 errors remain terminal; gateway-preferred reconnect/fallback keeps its existing
 read-only transport policy. None of these paths replays a handler or restarts

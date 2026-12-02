@@ -8,8 +8,8 @@ Advanced bot settings are grouped under configure. Standalone ClientBuilder conf
 [Yapin's OpenAPI specification](https://www.yapin.gg/openapi.json). The previous
 `https://www.yapin.gg/api/bot/v1` remains the documented fallback origin.
 
-A connection failure or HTTP 502/504 from the dedicated host activates the
-website origin for ten minutes, shared across `Client` clones. GET/HEAD requests
+A connection failure, HTTP 502/504, or a Cloudflare origin error (520–524) from the
+dedicated host activates the website origin for ten minutes, shared across `Client` clones. GET/HEAD requests
 can retry there within `max_read_retries`. An ambiguous write returns its original
 error; it is never automatically replayed on the other host. Later requests use
 the fallback. After ten minutes, requests try the primary again.

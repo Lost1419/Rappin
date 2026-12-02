@@ -33,7 +33,10 @@ struct IntakeFailure {
 }
 pub(super) fn retryable_read(error: &Error) -> bool {
     matches!(error, Error::Http(_) | Error::RateLimited { .. })
-        || matches!(error.status_code(), Some(408 | 429 | 500 | 502 | 503 | 504))
+        || matches!(
+            error.status_code(),
+            Some(408 | 429 | 500 | 502 | 503 | 504 | 520..=524)
+        )
 }
 struct CompletedBatch {
     watermark: u64,

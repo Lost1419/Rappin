@@ -987,10 +987,9 @@ impl Client {
             self.inner.requests.send_replace(Some(observation));
             tracing::debug!(method=label,route=%route,status,elapsed_ms=progress.started.elapsed().as_millis() as u64,attempts=progress.attempts,"REST response headers");
             let unavailable = match &res {
-                Ok(response) => matches!(
-                    response.status(),
-                    StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT
-                ),
+                // Cloudflare answers 520-524 itself when the origin behind it is
+                // down or slow. A 503 can come from Yapin, so it doesn't count.
+                Ok(response) => matches!(response.status().as_u16(), 502 | 504 | 520..=524),
                 Err(Error::Http(error)) => error.is_connect(),
                 Err(_) => false,
             };
@@ -2981,6 +2980,37 @@ mod failover_tests {
             .await
             .unwrap()
             .contains("authorization: Bot test-secret"));
+        ta.await.unwrap();
+        tb.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cloudflare_origin_errors_fail_over_reads() {
+        for status in 520..=524 {
+            let (primary, mut a, ta) = mock(vec![response(status, json!(null))]).await;
+            let (fallback, mut b, tb) = mock(vec![response(200, json!({"ok":true}))]).await;
+            let client = client(primary, fallback.clone(), 3);
+            let value: serde_json::Value = client
+                .request_json::<_, ()>(Method::GET, "/events", None)
+                .await
+                .unwrap();
+            assert_eq!(value["ok"], true, "{status}");
+            assert_eq!(client.clone().active_base_url(), fallback);
+            assert!(a.recv().await.unwrap().starts_with("GET /events "));
+            assert!(b.recv().await.unwrap().starts_with("GET /events "));
+            ta.await.unwrap();
+            tb.await.unwrap();
+        }
+        // Yapin's own 503 is not an outage.
+        let (primary, _a, ta) = mock(vec![response(503, json!({"error":"busy"}))]).await;
+        let (fallback, mut b, tb) = mock(vec![]).await;
+        let client = client(primary.clone(), fallback, 0);
+        assert!(client
+            .request_json::<serde_json::Value, ()>(Method::GET, "/me", None)
+            .await
+            .is_err());
+        assert_eq!(client.clone().active_base_url(), primary);
+        assert!(b.try_recv().is_err());
         ta.await.unwrap();
         tb.await.unwrap();
     }
